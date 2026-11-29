@@ -11,8 +11,14 @@ paths:
 
 - One PostgreSQL schema per service (`identity`, `account_profile`, `activity`, `notifications`, `location`), all
   in one database. No foreign keys across schemas: an account id from identity is just a `uuid` elsewhere.
-- **Every schema change goes into `migrations/000001_<service>_schema.up.sql` and its `.down.sql`** (drop in
-  reverse order). Never add `000002_...`; the project is not in production.
+- **Every schema change is a new numbered migration** (`task migrate:create -- <service> <name>`) with both
+  `.up.sql` and `.down.sql`. `000001_<service>_schema.*.sql` is frozen from the first production migration on:
+  golang-migrate sees version 1 as applied there, so an edit changes nothing in production, and a down/up
+  would destroy data. Never edit an applied migration, and never renumber one.
+- **A migration must be backward compatible with the code that is running**: a rolling update runs old pods
+  against the new schema. Expand first (add a nullable column or one with a default, a new table, a new
+  index), release the code that uses it, and only in a later release remove what no running version reads
+  (drop, rename, `NOT NULL` without a default). Backfill large tables in batches, not in one statement.
 - Comment each table and each index with what it is for (the query an index serves). Use partial indexes for
   hot filtered queries (`WHERE deleted_at IS NULL`, `WHERE status = 'pending'`).
 - No `ON DELETE CASCADE`: delete children explicitly, before their parents, so what a delete removes is visible
