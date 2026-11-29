@@ -3,6 +3,8 @@ package config
 import (
 	"testing"
 	"time"
+
+	"github.com/kelseyhightower/envconfig"
 )
 
 func Test_config_Load(t *testing.T) {
@@ -123,4 +125,55 @@ func TestPostgresConfig_DirectDSN(t *testing.T) {
 	if got, want := cfg.DSN(), "postgres://postgres:postgres@pgbouncer:6432/rekreativko?sslmode=disable"; got != want {
 		t.Errorf("DSN() = %q, want %q", got, want)
 	}
+}
+
+func TestCORSConfig_Origins(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  []string
+	}{
+		{"one origin", "https://app.example.com", []string{"https://app.example.com"}},
+		{"several, with spaces", " https://a.example.com , https://b.example.com", []string{"https://a.example.com", "https://b.example.com"}},
+		{"wildcard", "*", []string{"*"}},
+		{"empty allows none", "", nil},
+		{"only separators allows none", " , ,", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := CORSConfig{AllowedOrigins: tt.value}.Origins()
+			if len(got) != len(tt.want) {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+			for i := range got {
+				if got[i] != tt.want[i] {
+					t.Fatalf("got %v, want %v", got, tt.want)
+				}
+			}
+		})
+	}
+}
+
+// The prod overlay says "no web client" with an empty CORS_ALLOWED_ORIGINS; envconfig must not turn that back into
+// the default "*", while a variable that is not set at all keeps the development default.
+func TestCORSConfig_EmptyIsNotTheDefault(t *testing.T) {
+	t.Run("unset allows any origin", func(t *testing.T) {
+		var c CORSConfig
+		if err := envconfig.Process("", &c); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Origins(); len(got) != 1 || got[0] != "*" {
+			t.Fatalf("got %v, want [*]", got)
+		}
+	})
+	t.Run("empty allows none", func(t *testing.T) {
+		t.Setenv("CORS_ALLOWED_ORIGINS", "")
+		var c CORSConfig
+		if err := envconfig.Process("", &c); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.Origins(); len(got) != 0 {
+			t.Fatalf("got %v, want none", got)
+		}
+	})
 }

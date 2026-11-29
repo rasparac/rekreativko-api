@@ -143,11 +143,10 @@ func main() {
 	publicPaths := router.PublicPaths()
 
 	// CORS configuration
-	// Note: AllowCredentials cannot be true when AllowedOrigins is "*"
-	// For development: use "*" without credentials
-	// For production: specify exact origins and enable credentials
+	// The origins come from CORS_ALLOWED_ORIGINS: unset allows any origin (development), empty allows none (a
+	// deployment with no web client), a list allows exactly those. The rest is fixed.
 	corsConfig := middleware.CORSConfig{
-		AllowedOrigins: []string{"*"},
+		AllowedOrigins: cfg.CORS.Origins(),
 		AllowedHeaders: []string{"*"},
 		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		ExposedHeaders: []string{"X-Proxied-By", "X-Service-Name"},
