@@ -55,8 +55,10 @@ persistence layer changed, and `task lint` with 0 issues (a `//nolint` needs a r
 
 ## Rules that always apply
 
-- **Schema changes** go into the service's existing `000001_<service>_schema.up.sql` / `.down.sql`. Never add a
-  migration file (the project is not in production) - so never use `task migrate:create`.
+- **Schema changes** are new numbered migrations (`task migrate:create`, both `.up.sql` and `.down.sql`).
+  `000001_<service>_schema.*.sql` is frozen: production has applied it, so never edit it. A migration must work
+  with the code that is running while it is applied: expand first, remove in a later release
+  (`.claude/rules/database.md`).
 - **Personal data**: identify people by `account_id` only in logs, spans and logged errors
   (`.claude/rules/observability.md`). A new table holding account data must be covered by that context's
   erasure (`.claude/rules/database.md`).

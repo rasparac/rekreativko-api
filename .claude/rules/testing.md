@@ -14,7 +14,7 @@ paths:
   repositories, and build the real services on a container database:
   ```go
   db := testutil.NewTestDatabase(t)   // shared/testing, testcontainers - needs Docker
-  db.RunMigrationsForService()        // this service's 000001 migration
+  db.RunMigrationsForService()        // this service's migrations (every *.up.sql)
   txManager := db.CreateTransactionManager()
   ```
   Run them with `go test -tags integration ./<service>/...`; check they compile with
