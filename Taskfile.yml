@@ -460,6 +460,11 @@ tasks:
     cmds:
       - loadtest/disk-check.sh
 
+  loadtest:discover:
+    desc: "Time the session discover query against 40 to 100,000 upcoming sessions in a throwaway database (needs task docker:up)"
+    cmds:
+      - loadtest/discover-bench/run.sh
+
   loadtest:run:
     desc: "Load the stack at each rate and sample every service's CPU and memory. Usage: RATES=\"0 50 100\" DURATION=60s task loadtest:run"
     cmds:

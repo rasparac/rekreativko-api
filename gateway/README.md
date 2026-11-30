@@ -65,7 +65,7 @@ Recover → RequestID → ClientInfo → Logging → Tracing → SpanEnrichment
 | `GATEWAY_API_KEYS` | Comma-separated; any one matching is accepted (rotation support) |
 | `GATEWAY_API_KEY` | The gateway's own key, used by `RequireMetricsToken` on `/metrics` |
 | `JWT_SECRET` | Must match `identity`'s — the gateway validates tokens `identity` issues |
-| `CORS_ALLOWED_ORIGINS` | Defaults to `*` in dev; `AllowCredentials` is hardcoded `false` (browser requires exact origins, not `*`, to use credentials — flip both together if this ever needs real cookie-based auth) |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated origins a browser may read responses for. Unset = `*` (development); **empty = none**, for a deployment with no web client (native apps do not use CORS); prod sets it explicitly, so adding a web app later is a config change only. The other CORS settings are fixed in `main.go`: `AllowCredentials` is `false` (a browser requires exact origins, not `*`, to use credentials, so flip both together if this ever needs cookie-based auth) |
 | `RATE_LIMIT_<CLASS>_BURST`, `RATE_LIMIT_<CLASS>_PER_MINUTE` | Token buckets, classes `IP`, `ACCOUNT`, `ANONYMOUS`, `LOGIN`, `SENSITIVE`. See [Rate limiting](#rate-limiting) for the defaults. Replaces `REQUESTS_PER_MINUTE` |
 | `APP_KEYS`, `APP_KEY_ENFORCE` | Mobile app key, see [App key](#app-key). Empty `APP_KEYS` (the default) turns the check off; `APP_KEY_ENFORCE=false` (the default) only counts requests without a valid key |
 | `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs/addresses of the proxies in front of the gateway (ingress, load balancer). See [Client IP](#client-ip). Empty (the default, right for docker compose) means no forwarded header is believed |

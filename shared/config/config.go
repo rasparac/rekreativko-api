@@ -249,6 +249,18 @@ func (rc *RedisConfig) Address() string {
 	return fmt.Sprintf("%s:%s", rc.Host, rc.Port)
 }
 
+// Origins lists the origins CORS_ALLOWED_ORIGINS allows: comma-separated, spaces around an entry ignored. An empty
+// value allows none, which is how a deployment with no web client says so; only an unset variable gives "*".
+func (c CORSConfig) Origins() []string {
+	var origins []string
+	for _, origin := range strings.Split(c.AllowedOrigins, ",") {
+		if origin = strings.TrimSpace(origin); origin != "" {
+			origins = append(origins, origin)
+		}
+	}
+	return origins
+}
+
 func (c Config) IsDevMode() bool {
 	return c.Service.Environment == "development"
 }
