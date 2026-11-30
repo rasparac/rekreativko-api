@@ -11,10 +11,6 @@ import (
 )
 
 type (
-	AccountErasureReaderWriter interface {
-		RecordCompleted(ctx context.Context, accountID uuid.UUID, context string, completedAt time.Time) error
-		CountIncomplete(ctx context.Context, contexts []string, erasedBefore time.Time) (int64, error)
-	}
 
 	// AccountErasureManager tracks which bounded contexts have erased their
 	// data of an erased account (identity.account_erasure).
@@ -82,5 +78,3 @@ func (m *AccountErasureManager) CountIncomplete(
 
 	return count, err
 }
-
-var _ AccountErasureReaderWriter = (*AccountErasureManager)(nil)
