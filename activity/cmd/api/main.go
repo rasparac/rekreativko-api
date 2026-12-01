@@ -353,7 +353,6 @@ func run(ctx context.Context, cfg *config.Config, log *logger.Logger) error {
 	}
 
 	mux.Handle("GET /health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		log.Info(r.Context(), "checking status", "method", r.Method, "path", r.URL.Path)
 		w.WriteHeader(http.StatusOK)
 	}))
 
