@@ -126,7 +126,6 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.Handle("GET /health", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		log.Info(r.Context(), "checking status", "method", r.Method, "path", r.URL.Path)
 		w.WriteHeader(http.StatusOK)
 	}))
 
