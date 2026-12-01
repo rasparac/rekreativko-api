@@ -46,6 +46,15 @@ from the IDE, grep its console). In order:
 Set the id with `api.WithEventID(ctx, …)` rather than passing `"event_id"` as a key, so lines logged further down
 the call chain carry it too.
 
+## Metric labels
+
+A label value must come from a small fixed set. Every distinct value is a new series in the process (client_golang
+never drops one) and in Prometheus, and each histogram costs its bucket count plus 3 per combination. Never label
+with an id, a URL, a name, a query string or anything else a caller controls. The HTTP metrics' `path` is the route
+template (`/api/v1/activity-groups/{id}`, from `r.Pattern`, so the middleware chain must be applied per route) or, in
+the gateway, the route prefix (`/activity`); anything unrouted is `unmatched` (`middleware.Metrics`). Measure with
+`./prod.sh cardinality` (the owner's script, outside git) or Prometheus' `/api/v1/status/tsdb`.
+
 ## Alerts
 
 Prometheus alert rules live in `observability/alerts/rekreativko.yml`; add one there with any metric that

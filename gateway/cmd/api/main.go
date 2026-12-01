@@ -198,7 +198,10 @@ func main() {
 
 	if cfg.Telemetry.MetricsEnabled {
 		log.Info(ctx, "metrics enabled")
-		middlewaresChain = middlewaresChain.Append(middleware.Metrics(appMetrics))
+		middlewaresChain = middlewaresChain.Append(middleware.Metrics(
+			appMetrics,
+			middleware.WithPathLabeler(func(r *http.Request) string { return router.RoutePrefix(r.URL.Path) }),
+		))
 
 		metricsChain := middleware.NewChain(
 			middleware.Recover(log),
