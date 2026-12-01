@@ -57,6 +57,10 @@ scrape_configs:
         labels:
           service: "activity"
 
+      - targets: ["location:8085"]
+        labels:
+          service: "location"
+
       - targets: ["outbox-publisher:8085"]
         labels:
           service: "outbox-publisher"
