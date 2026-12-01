@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/rasparac/rekreativko-api/shared/authcontext"
+	"github.com/rasparac/rekreativko-api/shared/middleware"
 )
 
 type (
@@ -204,6 +205,15 @@ func (r *Router) RateClassOf(path string) RateClass {
 		return RateClassDefault
 	}
 	return r.matchAuthRule(route, path).RateClass
+}
+
+// RoutePrefix returns the prefix of the route path is proxied under ("/activity"), or middleware.UnmatchedPath. It is
+// the "path" label of the gateway's HTTP metrics: a handful of values, where the URL itself has one per id.
+func (r *Router) RoutePrefix(path string) string {
+	if route := r.matchRoute(path); route != nil {
+		return route.Prefix
+	}
+	return middleware.UnmatchedPath
 }
 
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {

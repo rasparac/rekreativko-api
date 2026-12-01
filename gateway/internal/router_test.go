@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/rasparac/rekreativko-api/shared/authcontext"
 	"github.com/rasparac/rekreativko-api/shared/logger"
+	"github.com/rasparac/rekreativko-api/shared/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -192,5 +193,27 @@ func TestRouter_RateClassOf(t *testing.T) {
 		"/nowhere":                                  RateClassDefault,
 	} {
 		assert.Equal(t, want, r.RateClassOf(path), path)
+	}
+}
+
+// The gateway labels its HTTP metrics by route prefix: a handful of values, where the URL has one per id.
+func TestRouter_RoutePrefix(t *testing.T) {
+	r := NewRouter(nil)
+
+	tests := []struct {
+		path string
+		want string
+	}{
+		{"/activity/api/v1/activity-groups/" + uuid.NewString(), "/activity"},
+		{"/activity/api/v1/activity-groups/" + uuid.NewString() + "/members", "/activity"},
+		{"/identity/api/v1/login", "/identity"},
+		{"/identity", "/identity"},
+		{"/location/api/v1/geocode", "/location"},
+		{"/activityfoo/x", middleware.UnmatchedPath},
+		{"/nope/" + uuid.NewString(), middleware.UnmatchedPath},
+		{"/", middleware.UnmatchedPath},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, r.RoutePrefix(tt.path), tt.path)
 	}
 }

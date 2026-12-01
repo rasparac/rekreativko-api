@@ -70,7 +70,7 @@ Recover → RequestID → ClientInfo → Logging → Tracing → SpanEnrichment
 | `APP_KEYS`, `APP_KEY_ENFORCE` | Mobile app key, see [App key](#app-key). Empty `APP_KEYS` (the default) turns the check off; `APP_KEY_ENFORCE=false` (the default) only counts requests without a valid key |
 | `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs/addresses of the proxies in front of the gateway (ingress, load balancer). See [Client IP](#client-ip). Empty (the default, right for docker compose) means no forwarded header is believed |
 | `MAX_REQUEST_BODY_BYTES` | Default `1048576` (1 MiB). A request body over it is refused with `413 request_too_large`, see [Request body size](#request-body-size) |
-| `METRICS_ENABLED` | Gates `/metrics` registration |
+| `METRICS_ENABLED` | Gates `/metrics` registration. The HTTP metrics' `path` label is the route prefix a request is proxied under (`/activity`, `/identity`, ...) or `unmatched`, never the URL: one value per id would add series without limit (`middleware.WithPathLabeler`, `Router.RoutePrefix`) |
 | `SERVICE_ENVIRONMENT=development` | Also enables `/swagger/*` (aggregates all 4 services' specs via `swagger-ui` container, separate from this one) |
 
 No database, no NATS connection (removed this session — notification-sending was moved to the `notifications` service, which now owns that NATS subscription).
