@@ -95,7 +95,7 @@ func (h *Handler) GetActivityGroup(w http.ResponseWriter, r *http.Request) {
 // UpdateActivityGroup handles PUT /api/v1/activity-groups/{id}
 //
 //	@Summary		Update an activity group
-//	@Description	Replaces an existing activity group's editable fields. default_capacity (the member limit, 1-1000) is replaced as sent like every other field: leave it out or send null for no limit, and send the current limit to keep it. It cannot be below the number of confirmed members (409 capacity_below_members).
+//	@Description	Replaces an existing activity group's editable fields. member_capacity (the member limit, 1-1000) is replaced as sent like every other field: leave it out or send null for no limit, and send the current limit to keep it. It cannot be below the number of confirmed members (409 capacity_below_members).
 //	@Tags			Activity Groups
 //	@Accept			json
 //	@Produce		json
