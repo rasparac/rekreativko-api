@@ -30,6 +30,12 @@ type UpdateActivityGroupRequest struct {
 	Timezone        string `json:"timezone" validate:"required,timezone" example:"Europe/Belgrade"`
 }
 
+// UpdateActivityGroupCapacityRequest is a request to change the member limit of an activity group. The field is
+// required: a limit is removed by no request here, and a missing one must not read as "no limit".
+type UpdateActivityGroupCapacityRequest struct {
+	DefaultCapacity int `json:"default_capacity" validate:"required,min=1,max=1000" example:"30"`
+}
+
 // ActivityGroupResponse is a response containing activity group data
 type ActivityGroupResponse struct {
 	ID              uuid.UUID  `json:"id" example:"123e4567-e89b-12d3-a456-426655440000"`

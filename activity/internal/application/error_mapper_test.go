@@ -52,6 +52,7 @@ func TestMapErrToAppError_EveryDomainErrorIsMapped(t *testing.T) {
 		"ErrActivityGroupDeleted":            domain.ErrActivityGroupDeleted,
 		"ErrActivityGroupNotActive":          domain.ErrActivityGroupNotActive,
 		"ErrActivityGroupFull":               domain.ErrActivityGroupFull,
+		"ErrCapacityBelowMembers":            domain.ErrCapacityBelowMembers,
 		"ErrActivityGroupNotJoinable":        domain.ErrActivityGroupNotJoinable,
 		"ErrInvalidScheduleTime":             domain.ErrInvalidScheduleTime,
 		"ErrActivityGroupInvalidVisibility":  domain.ErrActivityGroupInvalidVisibility,

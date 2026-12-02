@@ -10,6 +10,7 @@ var (
 	ErrActivityGroupDeleted           = errors.New("activity group is deleted")
 	ErrActivityGroupNotActive         = errors.New("activity group is not active")
 	ErrActivityGroupFull              = errors.New("activity group is full")
+	ErrCapacityBelowMembers           = errors.New("capacity is below the number of confirmed members")
 	ErrActivityGroupNotJoinable       = errors.New("activity group is not open for join requests")
 	ErrInvalidScheduleTime            = errors.New("start time must be before end time")
 	ErrActivityGroupInvalidVisibility = errors.New("activity group visibility must be public or private")

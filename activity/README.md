@@ -32,7 +32,9 @@ Nothing else in the system ever performs these three transitions — without thi
 
 Routes, grouped by resource (all under `/api/v1`):
 
-**Activity groups**: `POST /activity-groups`, `GET /activity-groups/discover`, `GET /activity-groups`, `GET /activity-groups/{id}`, `PUT /activity-groups/{id}`, `POST /activity-groups/{id}/activate`, `DELETE /activity-groups/{id}`.
+**Activity groups**: `POST /activity-groups`, `GET /activity-groups/discover`, `GET /activity-groups`, `GET /activity-groups/{id}`, `PUT /activity-groups/{id}`, `PATCH /activity-groups/{id}/capacity`, `POST /activity-groups/{id}/activate`, `DELETE /activity-groups/{id}`.
+
+**Group capacity** (`default_capacity`, 1-1000, optional = no limit) is the **member limit**: a join request and its approval each count the confirmed members under the group's capacity lock and answer `409 activity_group_full` at the limit. It is set when the group is created and changed with `PATCH /activity-groups/{id}/capacity` `{"default_capacity": 30}`, deliberately **not** in the group's `PUT` (which replaces the whole group, so a client that did not send the field would wipe the limit). Rules: creator only (`401 unauthorized`, like every unauthorized action of this service), not on a cancelled or deleted group, 1-1000 (`default_capacity` is required: an unknown or missing field is a `400`), and **never below the confirmed members** (`409 capacity_below_members`; equal to the member count is fine). The count is taken under the same lock as the joins, so a join approved at the same moment is counted. It raises the same `activity.updated` event as the group's `PUT`. The limit cannot be removed (no "unlimited again"). Sessions differ: `PUT /sessions/{id}` replaces `capacity` as sent, a missing one means unlimited, and lowering it below the confirmed attendees is allowed (it only stops new confirmations).
 
 **Session templates**: `POST/GET /activity-groups/{groupId}/templates`, `GET/PUT/DELETE /templates/{id}`, `POST /templates/{id}/activate`, `POST /templates/{id}/deactivate`.
 
@@ -115,7 +117,7 @@ Detailed behaviour (wire format, guarantees, timeouts, notification payloads) is
 
 ## Domain model
 
-- **ActivityGroup** — `draft → active → cancelled`, separately soft-deletable. `Visibility`: public/private. Only the creator can update/activate/cancel/delete/change visibility (no admin exception, unlike sessions).
+- **ActivityGroup** — `draft → active → cancelled`, separately soft-deletable. `Visibility`: public/private. Only the creator can update/change capacity/activate/cancel/delete/change visibility (no admin exception, unlike sessions).
 - **Member** — join table linking a user to a group. `MemberRole`: creator/admin/member (`CanManageMembers()` true for creator+admin). `MemberStatus`: pending/confirmed/rejected/left/removed. Carries an `isPriority` flag (early RSVP access — bypasses a session's `open_at` gate).
 - **Session** — one occurrence, either group-linked or fully standalone (`activityGroupID == nil`, always forced public). `scheduled → started → completed`, or `canceled` from either. `capacity` (nil = unlimited), `requiresApproval` (RSVP "going" creates a pending request instead of auto-joining), `openAt` (regular members wait, priority members bypass).
 - **Attendee** — a user's RSVP on a session. `AttendeeStatus`: going/pending/not_going/maybe/promoted (going+promoted "hold a spot"). `AttendeeSource`: auto_confirmed/auto_pending (creator-added)/rsvp_manual/requested (new — pending approval). `Approve`/`Reject` resolve a pending request; `Remove` lets a manager kick an already-confirmed attendee (can't target the session creator).

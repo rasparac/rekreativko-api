@@ -29,6 +29,7 @@ type (
 		CreateActivityGroup(ctx context.Context, params application.CreateActivityGroupParams) (*domain.ActivityGroup, error)
 		GetActivityGroup(ctx context.Context, groupID uuid.UUID, requesterID uuid.UUID) (*domain.ActivityGroup, error)
 		UpdateActivityGroup(ctx context.Context, groupID uuid.UUID, params application.UpdateActivityGroupParams) error
+		UpdateActivityGroupCapacity(ctx context.Context, groupID uuid.UUID, requesterID uuid.UUID, capacity int) error
 		ActivateActivityGroup(ctx context.Context, groupID uuid.UUID, requesterID uuid.UUID) error
 		CancelActivityGroup(ctx context.Context, groupID uuid.UUID, requesterID uuid.UUID, reason string) error
 		DeleteActivityGroup(ctx context.Context, groupID uuid.UUID, requesterID uuid.UUID) error
@@ -207,6 +208,10 @@ func (h *Handler) RegisterRoutes(
 	mux.Handle(
 		"PUT /api/v1/activity-groups/{id}",
 		middlewares.ThenFunc(h.UpdateActivityGroup),
+	)
+	mux.Handle(
+		"PATCH /api/v1/activity-groups/{id}/capacity",
+		middlewares.ThenFunc(h.UpdateActivityGroupCapacity),
 	)
 	mux.Handle(
 		"POST /api/v1/activity-groups/{id}/activate",

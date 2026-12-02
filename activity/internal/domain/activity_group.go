@@ -455,6 +455,34 @@ func (ag *ActivityGroup) Update(
 	return nil
 }
 
+// SetCapacity changes the member limit. Only the creator, and not once the group is cancelled or deleted. The limit
+// cannot go below the members already confirmed: that would leave a group over its own limit with no rule for who
+// goes. Raising it, or setting it to exactly the member count, is fine. confirmedMembers is read by the caller under
+// the group's capacity lock, so a join approved in the meantime is counted.
+func (ag *ActivityGroup) SetCapacity(requesterID uuid.UUID, capacity Capacity, confirmedMembers int) error {
+	if ag.IsCancelled() {
+		return ErrActivityGroupCancelled
+	}
+
+	if ag.IsDeleted() {
+		return ErrActivityGroupDeleted
+	}
+
+	if ag.CreatorID() != requesterID {
+		return ErrUnauthorized
+	}
+
+	if capacity.Capacity() < confirmedMembers {
+		return fmt.Errorf("%w: %d confirmed, requested %d", ErrCapacityBelowMembers, confirmedMembers, capacity.Capacity())
+	}
+
+	ag.capacity = &capacity
+
+	ag.touch()
+	ag.addEvent(NewActivityUpdatedEvent(ag))
+	return nil
+}
+
 func (ag *ActivityGroup) SetVisibility(
 	requesterID uuid.UUID,
 	visibility ActivityGroupVisibility,

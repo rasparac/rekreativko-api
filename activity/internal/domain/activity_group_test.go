@@ -229,6 +229,67 @@ func TestActivityGroup_Update(t *testing.T) {
 	})
 }
 
+func TestActivityGroup_SetCapacity(t *testing.T) {
+	capacity := func(t *testing.T, n int) Capacity {
+		t.Helper()
+		c, err := NewCapacity(n)
+		require.NoError(t, err)
+		return c
+	}
+
+	t.Run("the creator raises it, and a group without a limit can get one", func(t *testing.T) {
+		group, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.Nil(t, group.DefaultCapacity(), "the helper group starts without a limit")
+
+		require.NoError(t, group.SetCapacity(creator, capacity(t, 20), 0))
+		require.NotNil(t, group.DefaultCapacity())
+		assert.Equal(t, 20, group.DefaultCapacity().Capacity())
+
+		require.NoError(t, group.SetCapacity(creator, capacity(t, 30), 12))
+		assert.Equal(t, 30, group.DefaultCapacity().Capacity())
+		assert.Equal(t, []string{EventActivityGroupUpdated, EventActivityGroupUpdated}, groupEventTypes(group))
+	})
+
+	t.Run("exactly the number of confirmed members is allowed, one less is not", func(t *testing.T) {
+		group, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.NoError(t, group.SetCapacity(creator, capacity(t, 10), 0))
+		group.ClearEvents()
+
+		require.NoError(t, group.SetCapacity(creator, capacity(t, 7), 7), "a full group is still a valid group")
+		err := group.SetCapacity(creator, capacity(t, 6), 7)
+
+		require.ErrorIs(t, err, ErrCapacityBelowMembers)
+		assert.Contains(t, err.Error(), "7 confirmed, requested 6", "the numbers are in the error for the log")
+		assert.Equal(t, 7, group.DefaultCapacity().Capacity(), "the refused change did not happen")
+		assert.Equal(t, []string{EventActivityGroupUpdated}, groupEventTypes(group), "and raised no event")
+	})
+
+	t.Run("only the creator", func(t *testing.T) {
+		group, _ := activeGroup(t, ActivityGroupVisibilityPublic)
+
+		assert.ErrorIs(t, group.SetCapacity(uuid.New(), capacity(t, 5), 0), ErrUnauthorized)
+		assert.Nil(t, group.DefaultCapacity())
+		assert.Empty(t, group.Events())
+	})
+
+	t.Run("not once cancelled or deleted", func(t *testing.T) {
+		cancelled, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.NoError(t, cancelled.Cancel(creator, "folded"))
+		assert.ErrorIs(t, cancelled.SetCapacity(creator, capacity(t, 5), 0), ErrActivityGroupCancelled)
+
+		deleted, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.NoError(t, deleted.Delete(creator))
+		assert.ErrorIs(t, deleted.SetCapacity(creator, capacity(t, 5), 0), ErrActivityGroupDeleted)
+	})
+
+	t.Run("an invalid number never gets this far: NewCapacity refuses it", func(t *testing.T) {
+		for _, n := range []int{0, -1, 1001} {
+			_, err := NewCapacity(n)
+			assert.ErrorIs(t, err, ErrInvalidCapacity, "%d", n)
+		}
+	})
+}
+
 func TestActivityGroup_SetVisibility(t *testing.T) {
 	t.Run("the creator switches it and the old value is recorded", func(t *testing.T) {
 		group, creator := activeGroup(t, ActivityGroupVisibilityPublic)

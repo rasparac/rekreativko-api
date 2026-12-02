@@ -325,6 +325,84 @@ func (s *ActivityGroupService) UpdateActivityGroup(
 	return nil
 }
 
+// UpdateActivityGroupCapacity changes a group's member limit. It takes the group's capacity lock before it counts the
+// confirmed members, so a join approved at the same moment is either counted here or refused by the new limit, never
+// both missed.
+func (s *ActivityGroupService) UpdateActivityGroupCapacity(
+	ctx context.Context,
+	groupID uuid.UUID,
+	requesterID uuid.UUID,
+	capacity int,
+) error {
+	ctx, span := s.tracer.Start(
+		ctx,
+		"activity.service.UpdateActivityGroupCapacity",
+	)
+	defer span.End()
+
+	log := s.logger.WithValues(
+		"method", "UpdateActivityGroupCapacity",
+		"group_id", groupID,
+		"requester_id", requesterID,
+	)
+
+	span.SetAttributes(
+		attribute.String("group_id", groupID.String()),
+		attribute.String("requester_id", requesterID.String()),
+		attribute.Int("capacity", capacity),
+	)
+
+	newCapacity, err := domain.NewCapacity(capacity)
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		log.Error(ctx, "invalid capacity", "error", err)
+		return MapErrToAppError(err)
+	}
+
+	err = s.txManager.WithTransaction(ctx, func(tCtx context.Context) error {
+		// Lock first: only a read made after the lock sees every approval committed before it.
+		if err := lockGroupCapacity(tCtx, s.txManager, groupID); err != nil {
+			return err
+		}
+
+		group, err := s.groupRepo.GetActivityGroupByID(tCtx, groupID)
+		if err != nil {
+			return fmt.Errorf("get activity group: %w", err)
+		}
+
+		confirmedCount, err := s.memberRepo.CountConfirmedMembers(tCtx, groupID)
+		if err != nil {
+			return fmt.Errorf("count confirmed members: %w", err)
+		}
+
+		if err := group.SetCapacity(requesterID, newCapacity, confirmedCount); err != nil {
+			return fmt.Errorf("set activity group capacity: %w", err)
+		}
+
+		if err := s.groupRepo.UpdateActivityGroup(tCtx, group); err != nil {
+			return fmt.Errorf("persist activity group capacity: %w", err)
+		}
+
+		if err := s.eventWriter.InsertEvents(tCtx, group.Events()...); err != nil {
+			return fmt.Errorf("insert domain events: %w", err)
+		}
+
+		group.ClearEvents()
+
+		return nil
+	})
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		log.Error(ctx, "failed to update activity group capacity", "error", err)
+		return mapToAppErr(err)
+	}
+
+	span.SetStatus(codes.Ok, "activity group capacity updated")
+	log.Debug(ctx, "activity group capacity updated")
+
+	return nil
+}
+
 // ActivateActivityGroup activates a draft activity group
 func (s *ActivityGroupService) ActivateActivityGroup(
 	ctx context.Context,

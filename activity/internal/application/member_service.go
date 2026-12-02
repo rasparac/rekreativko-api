@@ -63,7 +63,13 @@ func NewMemberService(
 // released automatically on transaction commit/rollback, so it must be
 // called from within s.txManager.WithTransaction.
 func (s *MemberService) lockGroupCapacity(ctx context.Context, activityGroupID uuid.UUID) error {
-	_, err := s.txManager.Querier(ctx).Exec(
+	return lockGroupCapacity(ctx, s.txManager, activityGroupID)
+}
+
+// lockGroupCapacity serialises everything that counts or changes a group's confirmed members against its limit: join
+// requests, approvals and a change of the limit itself. Held until the transaction ends.
+func lockGroupCapacity(ctx context.Context, txManager *postgres.TransactionManager, activityGroupID uuid.UUID) error {
+	_, err := txManager.Querier(ctx).Exec(
 		ctx,
 		"SELECT pg_advisory_xact_lock($1, hashtext($2))",
 		groupCapacityLockNamespace,
