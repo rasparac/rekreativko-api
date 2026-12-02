@@ -92,6 +92,8 @@ type UpdateActivityGroupParams struct {
 	LocationCity    string
 	LocationCountry string
 	Timezone        string
+	// DefaultCapacity is the member limit as the client sends it: the update replaces the group, so nil means no limit.
+	DefaultCapacity *int
 }
 
 // ListActivityGroupsParams contains parameters for listing activity groups

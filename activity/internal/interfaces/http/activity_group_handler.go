@@ -95,7 +95,7 @@ func (h *Handler) GetActivityGroup(w http.ResponseWriter, r *http.Request) {
 // UpdateActivityGroup handles PUT /api/v1/activity-groups/{id}
 //
 //	@Summary		Update an activity group
-//	@Description	Updates an existing activity group
+//	@Description	Replaces an existing activity group's editable fields. default_capacity (the member limit, 1-1000) is replaced as sent like every other field: leave it out or send null for no limit, and send the current limit to keep it. It cannot be below the number of confirmed members (409 capacity_below_members).
 //	@Tags			Activity Groups
 //	@Accept			json
 //	@Produce		json
@@ -105,6 +105,7 @@ func (h *Handler) GetActivityGroup(w http.ResponseWriter, r *http.Request) {
 //	@Success		200		{object}	api.Response[dtos.EmptyResponse]	"Group updated successfully"
 //	@Failure		400		{object}	api.Response[any]					"Invalid request"
 //	@Failure		404		{object}	api.Response[any]					"Group not found"
+//	@Failure		409		{object}	api.Response[any]					"Capacity is below the number of confirmed members"
 //	@Failure		500		{object}	api.Response[any]					"Internal server error"
 //	@Router			/api/v1/activity-groups/{id} [put]
 func (h *Handler) UpdateActivityGroup(w http.ResponseWriter, r *http.Request) {
@@ -140,51 +141,6 @@ func (h *Handler) UpdateActivityGroup(w http.ResponseWriter, r *http.Request) {
 	h.logger.Info(ctx, "activity group updated", "group_id", groupID)
 
 	api.WriteOkResponse(w, dtos.EmptyResponse{}, "Activity group updated successfully")
-}
-
-// UpdateActivityGroupCapacity handles PATCH /api/v1/activity-groups/{id}/capacity
-//
-//	@Summary		Change an activity group's member limit
-//	@Description	The creator changes the group's capacity (1-1000). It cannot go below the number of confirmed members (409 capacity_below_members). A cancelled or deleted group cannot be changed.
-//	@Tags			Activity Groups
-//	@Accept			json
-//	@Produce		json
-//	@Security		GatewayKeyAuth && BearerAuth
-//	@Param			id		path		string									true	"Activity Group ID"
-//	@Param			request	body		dtos.UpdateActivityGroupCapacityRequest	true	"New capacity"
-//	@Success		200		{object}	api.Response[dtos.EmptyResponse]		"Capacity updated successfully"
-//	@Failure		400		{object}	api.Response[any]						"Invalid request"
-//	@Failure		401		{object}	api.Response[any]						"Only the creator can change it (this service answers every unauthorized action with 401)"
-//	@Failure		404		{object}	api.Response[any]						"Group not found"
-//	@Failure		409		{object}	api.Response[any]						"Capacity is below the number of confirmed members"
-//	@Failure		500		{object}	api.Response[any]						"Internal server error"
-//	@Router			/api/v1/activity-groups/{id}/capacity [patch]
-func (h *Handler) UpdateActivityGroupCapacity(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	accountID := authcontext.GetAccountID(ctx)
-
-	groupID, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		h.logger.Error(ctx, "invalid activity group ID", "error", err)
-		api.WriteBadRequestResponse(w, "invalid_group_id", "Invalid activity group ID")
-		return
-	}
-
-	var req dtos.UpdateActivityGroupCapacityRequest
-	if err := h.decoder.Decode(r, &req); err != nil {
-		h.logger.Error(ctx, "failed to decode request body", "error", err)
-		api.WriteValidationErrorResponse(w, err)
-		return
-	}
-
-	if err := h.activityGroupService.UpdateActivityGroupCapacity(ctx, groupID, accountID, req.DefaultCapacity); err != nil {
-		h.handleServiceError(ctx, w, err)
-		return
-	}
-
-	h.logger.Info(ctx, "activity group capacity updated", "group_id", groupID, "capacity", req.DefaultCapacity)
-
-	api.WriteOkResponse(w, dtos.EmptyResponse{}, "Activity group capacity updated successfully")
 }
 
 // ActivateActivityGroup handles POST /api/v1/activity-groups/{id}/activate

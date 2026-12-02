@@ -17,9 +17,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Changing a group's member limit counts the confirmed members under the same lock the joins use, so the limit
-// can never be set below the people already in, and a raised limit is enforced by the very next join.
-func TestActivityGroupService_UpdateActivityGroupCapacity(t *testing.T) {
+// Saving a group counts the confirmed members under the same lock the joins use, so the limit can never be set below
+// the people already in, a raised limit is enforced by the very next join, and a limit left out removes it.
+func TestActivityGroupService_UpdateActivityGroup_Capacity(t *testing.T) {
 	db := setupCapacityRaceTestDB(t)
 	txManager := db.CreateTransactionManager()
 	logger := testutil.CreateLogger()
@@ -28,7 +28,7 @@ func TestActivityGroupService_UpdateActivityGroupCapacity(t *testing.T) {
 	memberRepo := persistence.NewMemberRepository(txManager, logger)
 	eventWriter := domainevent.MustNewEventWriter(txManager, logger, "activity")
 	memberSvc := application.NewMemberService(logger, txManager, memberRepo, groupRepo, persistence.NewAccountStateManager(txManager), eventWriter, testMetrics())
-	// the sessions it cancels with a group are not part of changing its capacity
+	// the sessions it cancels with a group are not part of saving a group
 	groupSvc := application.NewActivityGroupService(logger, txManager, groupRepo, memberRepo, nil, eventWriter, testMetrics())
 
 	ctx := context.Background()
@@ -53,14 +53,23 @@ func TestActivityGroupService_UpdateActivityGroupCapacity(t *testing.T) {
 			ActivityGroupID: group.ID(), RequesterID: creator, RequesterRole: "creator", UserID: userID,
 		})
 	}
-	change := func(requester uuid.UUID, capacity int) error {
-		return groupSvc.UpdateActivityGroupCapacity(ctx, group.ID(), requester, capacity)
+	// save is the whole update, as the app's form sends it: every field every time
+	save := func(requester uuid.UUID, groupTitle string, capacity *int) error {
+		return groupSvc.UpdateActivityGroup(ctx, group.ID(), application.UpdateActivityGroupParams{
+			RequesterID: requester, Title: groupTitle, Description: "", ActivityType: "running", DifficultyLevel: "beginner",
+			LocationCity: "Belgrade", LocationCountry: "RS", Timezone: "UTC", DefaultCapacity: capacity,
+		})
 	}
-	stored := func() int {
+	stored := func() *domain.ActivityGroup {
 		t.Helper()
 		g, err := groupRepo.GetActivityGroupByID(ctx, group.ID())
 		require.NoError(t, err)
-		require.NotNil(t, g.DefaultCapacity())
+		return g
+	}
+	storedLimit := func() int {
+		t.Helper()
+		g := stored()
+		require.NotNil(t, g.DefaultCapacity(), "the group has a limit")
 		return g.DefaultCapacity().Capacity()
 	}
 	code := func(err error) string { return domainerror.GetAppError(err).Code }
@@ -69,46 +78,57 @@ func TestActivityGroupService_UpdateActivityGroupCapacity(t *testing.T) {
 	require.NoError(t, join(uuid.New()))
 	assert.Equal(t, "activity_group_full", code(join(uuid.New())), "the group is full at 2")
 
-	t.Run("below the confirmed members is refused and changes nothing", func(t *testing.T) {
-		err := change(creator, 1)
+	t.Run("below the confirmed members is refused, and nothing in the save is applied, the title included", func(t *testing.T) {
+		err := save(creator, "A New Title", intPtr(1))
 
 		require.Error(t, err)
 		assert.Equal(t, "capacity_below_members", code(err))
-		assert.Equal(t, 2, stored())
+		assert.Equal(t, 2, storedLimit())
+		assert.Equal(t, "Capacity Change Test Group", stored().Title().Value(), "all or nothing")
 	})
 
 	t.Run("only the creator", func(t *testing.T) {
-		err := change(uuid.New(), 50)
+		err := save(uuid.New(), "Not Yours", intPtr(50))
 
 		require.Error(t, err)
 		assert.Equal(t, "unauthorized", code(err))
-		assert.Equal(t, 2, stored())
+		assert.Equal(t, 2, storedLimit())
 	})
 
 	t.Run("an invalid number", func(t *testing.T) {
 		for _, n := range []int{0, -3, 1001} {
-			err := change(creator, n)
+			err := save(creator, "Whatever", intPtr(n))
 			require.Error(t, err, "%d", n)
 			assert.Equal(t, "invalid_capacity", code(err), "%d", n)
 		}
-		assert.Equal(t, 2, stored())
+		assert.Equal(t, 2, storedLimit())
 	})
 
-	t.Run("exactly the member count is allowed", func(t *testing.T) {
-		require.NoError(t, change(creator, 2))
-		assert.Equal(t, 2, stored())
+	t.Run("exactly the member count is allowed, and the rest of the save applies with it", func(t *testing.T) {
+		require.NoError(t, save(creator, "Renamed Group", intPtr(2)))
+
+		assert.Equal(t, 2, storedLimit())
+		assert.Equal(t, "Renamed Group", stored().Title().Value())
 	})
 
 	t.Run("a raised limit is enforced by the next join", func(t *testing.T) {
-		require.NoError(t, change(creator, 3))
-		assert.Equal(t, 3, stored())
+		require.NoError(t, save(creator, "Renamed Group", intPtr(3)))
+		assert.Equal(t, 3, storedLimit())
 
 		require.NoError(t, join(uuid.New()), "the third member fits now")
 		assert.Equal(t, "activity_group_full", code(join(uuid.New())), "and the fourth does not")
 	})
 
 	t.Run("then it cannot drop below the three who are in", func(t *testing.T) {
-		assert.Equal(t, "capacity_below_members", code(change(creator, 2)))
-		assert.Equal(t, 3, stored())
+		assert.Equal(t, "capacity_below_members", code(save(creator, "Renamed Group", intPtr(2))))
+		assert.Equal(t, 3, storedLimit())
+	})
+
+	t.Run("a save without a limit removes it, and then anyone can join", func(t *testing.T) {
+		require.NoError(t, save(creator, "Renamed Group", nil))
+
+		assert.Nil(t, stored().DefaultCapacity(), "the update replaces the group: a client that leaves it out clears it")
+		require.NoError(t, join(uuid.New()))
+		require.NoError(t, join(uuid.New()))
 	})
 }
