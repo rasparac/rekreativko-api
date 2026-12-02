@@ -132,3 +132,32 @@ func TestActivityGroupService_UpdateActivityGroup_Capacity(t *testing.T) {
 		require.NoError(t, join(uuid.New()))
 	})
 }
+
+// The mobile app once reported that activating a group wiped its capacity. Activation reads the group, activates it and
+// writes the whole row back, so it only keeps the limit if the read loads it: pin that down.
+func TestActivityGroupService_Activate_KeepsTheCapacity(t *testing.T) {
+	db := setupCapacityRaceTestDB(t)
+	txManager := db.CreateTransactionManager()
+	logger := testutil.CreateLogger()
+
+	groupRepo := persistence.NewActivityGroupRepository(txManager, logger)
+	memberRepo := persistence.NewMemberRepository(txManager, logger)
+	eventWriter := domainevent.MustNewEventWriter(txManager, logger, "activity")
+	groupSvc := application.NewActivityGroupService(logger, txManager, groupRepo, memberRepo, nil, eventWriter, testMetrics())
+
+	ctx := context.Background()
+	created, err := groupSvc.CreateActivityGroup(ctx, application.CreateActivityGroupParams{
+		CreatorID: uuid.New(), Title: "Draft With A Limit", ActivityType: "running", DifficultyLevel: "beginner",
+		Visibility: "public", LocationCity: "Belgrade", LocationCountry: "RS", Timezone: "UTC", DefaultCapacity: intPtr(12),
+	})
+	require.NoError(t, err)
+	require.Equal(t, domain.ActivityGroupStatusDraft, created.Status(), "a new group is a draft until activated")
+
+	require.NoError(t, groupSvc.ActivateActivityGroup(ctx, created.ID(), created.CreatorID()))
+
+	stored, err := groupRepo.GetActivityGroupByID(ctx, created.ID())
+	require.NoError(t, err)
+	assert.Equal(t, domain.ActivityGroupStatusActive, stored.Status())
+	require.NotNil(t, stored.DefaultCapacity(), "activation must not wipe the member limit")
+	assert.Equal(t, 12, stored.DefaultCapacity().Capacity())
+}
