@@ -414,6 +414,10 @@ func (ag *ActivityGroup) IsVisibleTo(userID uuid.UUID, isMember func() bool) boo
 	return isMember()
 }
 
+// Update replaces the group's editable fields, as sent. capacity is the member limit: nil means no limit, like at
+// creation, so a client has to send the current limit to keep it. It cannot go below confirmedMembers (the people
+// already in): that would leave a group over its own limit with no rule for who goes. Equal is fine. confirmedMembers
+// is read by the caller under the group's capacity lock, so a join approved in the meantime is counted.
 func (ag *ActivityGroup) Update(
 	requesterID uuid.UUID,
 	title Title,
@@ -422,6 +426,8 @@ func (ag *ActivityGroup) Update(
 	location AcitvityGroupLocation,
 	difficultyLevel DifficultyLevel,
 	timezone string,
+	capacity *Capacity,
+	confirmedMembers int,
 ) error {
 	if ag.IsCancelled() {
 		return ErrActivityGroupCancelled
@@ -443,12 +449,17 @@ func (ag *ActivityGroup) Update(
 		return fmt.Errorf("%w: %s", ErrInvalidDifficultyLevel, difficultyLevel)
 	}
 
+	if capacity != nil && capacity.Capacity() < confirmedMembers {
+		return fmt.Errorf("%w: %d confirmed, requested %d", ErrCapacityBelowMembers, confirmedMembers, capacity.Capacity())
+	}
+
 	ag.title = title
 	ag.activityType = activityType
 	ag.difficultyLevel = difficultyLevel
 	ag.location = location
 	ag.description = description
 	ag.timezone = timezone
+	ag.capacity = capacity
 
 	ag.touch()
 	ag.addEvent(NewActivityUpdatedEvent(ag))

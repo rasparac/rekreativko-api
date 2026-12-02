@@ -275,11 +275,36 @@ func (s *ActivityGroupService) UpdateActivityGroup(
 		return MapErrToAppError(err)
 	}
 
+	var capacity *domain.Capacity
+	if params.DefaultCapacity != nil {
+		c, err := domain.NewCapacity(*params.DefaultCapacity)
+		if err != nil {
+			span.SetStatus(codes.Error, err.Error())
+			log.Error(ctx, "invalid capacity", "error", err)
+			return MapErrToAppError(err)
+		}
+		capacity = &c
+	}
+
 	err = s.txManager.WithTransaction(ctx, func(tCtx context.Context) error {
+		// The group's capacity lock, the one joins and approvals take, before the members are counted: only a read
+		// made after the lock sees every approval committed before it, so the limit cannot end up below the people in.
+		if err := lockGroupCapacity(tCtx, s.txManager, groupID); err != nil {
+			return err
+		}
+
 		// Fetch existing group
 		group, err := s.groupRepo.GetActivityGroupByID(tCtx, groupID)
 		if err != nil {
 			return fmt.Errorf("get activity group: %w", err)
+		}
+
+		confirmedCount := 0
+		if capacity != nil {
+			confirmedCount, err = s.memberRepo.CountConfirmedMembers(tCtx, groupID)
+			if err != nil {
+				return fmt.Errorf("count confirmed members: %w", err)
+			}
 		}
 
 		// Update the domain object
@@ -291,6 +316,8 @@ func (s *ActivityGroupService) UpdateActivityGroup(
 			location,
 			difficultyLevel,
 			params.Timezone,
+			capacity,
+			confirmedCount,
 		)
 		if err != nil {
 			return fmt.Errorf("update activity group: %w", err)

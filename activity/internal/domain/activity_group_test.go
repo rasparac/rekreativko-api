@@ -188,7 +188,7 @@ func TestActivityGroup_Update(t *testing.T) {
 	newLocation, _ := NewActivityGroupLocation("Novi Sad", "RS")
 
 	update := func(g *ActivityGroup, requester uuid.UUID, activityType ActivityType, difficulty DifficultyLevel) error {
-		return g.Update(requester, newTitle, "New description", activityType, newLocation, difficulty, "Europe/Vienna")
+		return g.Update(requester, newTitle, "New description", activityType, newLocation, difficulty, "Europe/Vienna", nil, 0)
 	}
 
 	t.Run("the creator changes every field - difficulty included", func(t *testing.T) {
@@ -226,6 +226,84 @@ func TestActivityGroup_Update(t *testing.T) {
 		require.NoError(t, group.Cancel(creator, "folded"))
 
 		assert.ErrorIs(t, update(group, creator, ActivityTypeFootball, DifficultyLevelAdvanced), ErrActivityGroupCancelled)
+	})
+}
+
+// The update replaces the group as sent, so the member limit travels with every save: a number sets or changes it, nil
+// removes it (like at creation), and it can never be set below the people already in.
+func TestActivityGroup_Update_Capacity(t *testing.T) {
+	newTitle, _ := NewTitle("Wednesday Hoops")
+	location, _ := NewActivityGroupLocation("Novi Sad", "RS")
+
+	capacity := func(t *testing.T, n int) *Capacity {
+		t.Helper()
+		c, err := NewCapacity(n)
+		require.NoError(t, err)
+		return &c
+	}
+	save := func(g *ActivityGroup, requester uuid.UUID, c *Capacity, confirmedMembers int) error {
+		return g.Update(requester, newTitle, "New description", ActivityTypeFootball, location, DifficultyLevelAdvanced, "Europe/Vienna", c, confirmedMembers)
+	}
+
+	t.Run("a number sets the limit, a group without one can get one, and it can change", func(t *testing.T) {
+		group, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.Nil(t, group.DefaultCapacity(), "the helper group starts without a limit")
+
+		require.NoError(t, save(group, creator, capacity(t, 20), 0))
+		require.NotNil(t, group.DefaultCapacity())
+		assert.Equal(t, 20, group.DefaultCapacity().Capacity())
+
+		require.NoError(t, save(group, creator, capacity(t, 30), 12))
+		assert.Equal(t, 30, group.DefaultCapacity().Capacity())
+		assert.Equal(t, []string{EventActivityGroupUpdated, EventActivityGroupUpdated}, groupEventTypes(group), "one event per save")
+	})
+
+	t.Run("no capacity removes the limit, whatever the member count", func(t *testing.T) {
+		group, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.NoError(t, save(group, creator, capacity(t, 10), 0))
+
+		require.NoError(t, save(group, creator, nil, 25))
+
+		assert.Nil(t, group.DefaultCapacity(), "the update replaces the group: a client that leaves it out clears it")
+	})
+
+	t.Run("exactly the confirmed members is allowed, one less is not", func(t *testing.T) {
+		group, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.NoError(t, save(group, creator, capacity(t, 10), 0))
+		group.ClearEvents()
+
+		require.NoError(t, save(group, creator, capacity(t, 7), 7), "a full group is still a valid group")
+		group.ClearEvents()
+		otherTitle, _ := NewTitle("Thursday Hoops")
+		err := group.Update(creator, otherTitle, "Another description", ActivityTypeFootball, location, DifficultyLevelAdvanced, "Europe/Vienna", capacity(t, 6), 7)
+
+		require.ErrorIs(t, err, ErrCapacityBelowMembers)
+		assert.Contains(t, err.Error(), "7 confirmed, requested 6", "the numbers are in the error for the log")
+		assert.Equal(t, 7, group.DefaultCapacity().Capacity(), "the refused save did not change the limit")
+		assert.Equal(t, "Wednesday Hoops", group.Title().Value(), "nor the title it came with: it is all or nothing")
+		assert.Equal(t, "New description", group.Description())
+		assert.Empty(t, group.Events(), "and raised no event")
+	})
+
+	t.Run("who may do it is decided before the numbers", func(t *testing.T) {
+		stranger, _ := activeGroup(t, ActivityGroupVisibilityPublic)
+		assert.ErrorIs(t, save(stranger, uuid.New(), capacity(t, 5), 0), ErrUnauthorized)
+		assert.Nil(t, stranger.DefaultCapacity())
+
+		cancelled, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.NoError(t, cancelled.Cancel(creator, "folded"))
+		assert.ErrorIs(t, save(cancelled, creator, capacity(t, 5), 0), ErrActivityGroupCancelled)
+
+		deleted, creator := activeGroup(t, ActivityGroupVisibilityPublic)
+		require.NoError(t, deleted.Delete(creator))
+		assert.ErrorIs(t, save(deleted, creator, capacity(t, 5), 0), ErrActivityGroupDeleted)
+	})
+
+	t.Run("an invalid number never gets this far: NewCapacity refuses it", func(t *testing.T) {
+		for _, n := range []int{0, -1, 1001} {
+			_, err := NewCapacity(n)
+			assert.ErrorIs(t, err, ErrInvalidCapacity, "%d", n)
+		}
 	})
 }
 

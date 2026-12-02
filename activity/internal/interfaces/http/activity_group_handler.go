@@ -95,7 +95,7 @@ func (h *Handler) GetActivityGroup(w http.ResponseWriter, r *http.Request) {
 // UpdateActivityGroup handles PUT /api/v1/activity-groups/{id}
 //
 //	@Summary		Update an activity group
-//	@Description	Updates an existing activity group
+//	@Description	Replaces an existing activity group's editable fields. default_capacity (the member limit, 1-1000) is replaced as sent like every other field: leave it out or send null for no limit, and send the current limit to keep it. It cannot be below the number of confirmed members (409 capacity_below_members).
 //	@Tags			Activity Groups
 //	@Accept			json
 //	@Produce		json
@@ -105,6 +105,7 @@ func (h *Handler) GetActivityGroup(w http.ResponseWriter, r *http.Request) {
 //	@Success		200		{object}	api.Response[dtos.EmptyResponse]	"Group updated successfully"
 //	@Failure		400		{object}	api.Response[any]					"Invalid request"
 //	@Failure		404		{object}	api.Response[any]					"Group not found"
+//	@Failure		409		{object}	api.Response[any]					"Capacity is below the number of confirmed members"
 //	@Failure		500		{object}	api.Response[any]					"Internal server error"
 //	@Router			/api/v1/activity-groups/{id} [put]
 func (h *Handler) UpdateActivityGroup(w http.ResponseWriter, r *http.Request) {

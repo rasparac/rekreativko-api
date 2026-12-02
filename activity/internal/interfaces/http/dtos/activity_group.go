@@ -28,6 +28,9 @@ type UpdateActivityGroupRequest struct {
 	LocationCity    string `json:"location_city" validate:"required,min=2,max=100" example:"Belgrade"`
 	LocationCountry string `json:"location_country" validate:"required,min=2,max=100" example:"Serbia"`
 	Timezone        string `json:"timezone" validate:"required,timezone" example:"Europe/Belgrade"`
+	// DefaultCapacity is the member limit. The update replaces the whole group, as at creation: a missing or null
+	// value means no limit, so send the current limit to keep it. It cannot be below the confirmed members (409).
+	DefaultCapacity *int `json:"default_capacity" validate:"omitempty,min=1,max=1000" example:"30"`
 }
 
 // ActivityGroupResponse is a response containing activity group data

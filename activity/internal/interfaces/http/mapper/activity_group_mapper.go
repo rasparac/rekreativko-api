@@ -43,6 +43,7 @@ func UpdateActivityGroupRequestToParams(
 		LocationCity:    req.LocationCity,
 		LocationCountry: req.LocationCountry,
 		Timezone:        req.Timezone,
+		DefaultCapacity: req.DefaultCapacity,
 	}
 }
 

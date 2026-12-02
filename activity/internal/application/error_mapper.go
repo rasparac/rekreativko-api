@@ -291,6 +291,8 @@ func MapErrToAppError(err error) *domainerror.AppError {
 		return domainerror.Forbidden("activity_group_not_joinable", "This activity group is not open for join requests", err)
 	case errors.Is(err, domain.ErrActivityGroupFull):
 		return domainerror.Conflict("activity_group_full", "Activity group has reached its member capacity", err)
+	case errors.Is(err, domain.ErrCapacityBelowMembers):
+		return domainerror.Conflict("capacity_below_members", "Capacity cannot be lower than the number of confirmed members", err)
 	case errors.Is(err, domain.ErrAlreadyParticipating):
 		return domainerror.Conflict("already_participating", "You already have a pending request or membership in this activity group", err)
 	case errors.Is(err, domain.ErrRemovedFromGroup):
