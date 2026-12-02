@@ -35,7 +35,7 @@ func (u *updatingGroups) UpdateActivityGroup(_ context.Context, groupID uuid.UUI
 	return u.err
 }
 
-// groupBody is a valid update body; extra is appended inside the JSON object ("" or `,"default_capacity": 30`).
+// groupBody is a valid update body; extra is appended inside the JSON object ("" or `,"member_capacity": 30`).
 func groupBody(extra string) string {
 	return `{"title":"Tuesday Hoops","description":"Weekly game","activity_type":"basketball","difficulty_level":"beginner",` +
 		`"location_city":"Belgrade","location_country":"Serbia","timezone":"Europe/Belgrade"` + extra + `}`
@@ -62,7 +62,7 @@ func TestUpdateActivityGroup_CarriesTheCapacityToTheService(t *testing.T) {
 	svc := &updatingGroups{}
 	groupID, requester := uuid.New(), uuid.New()
 
-	rec := putGroup(t, svc, groupID.String(), groupBody(`,"default_capacity": 30`), requester)
+	rec := putGroup(t, svc, groupID.String(), groupBody(`,"member_capacity": 30`), requester)
 
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Equal(t, groupID, svc.gotGroup)
@@ -75,7 +75,7 @@ func TestUpdateActivityGroup_CarriesTheCapacityToTheService(t *testing.T) {
 // The update replaces the group as sent, like the create: a missing or null limit is "no limit" (the way to remove
 // one), so a client has to send the current limit to keep it.
 func TestUpdateActivityGroup_NoCapacityMeansNoLimit(t *testing.T) {
-	for name, extra := range map[string]string{"left out": "", "null": `,"default_capacity": null`} {
+	for name, extra := range map[string]string{"left out": "", "null": `,"member_capacity": null`} {
 		t.Run(name, func(t *testing.T) {
 			svc := &updatingGroups{}
 
@@ -90,11 +90,11 @@ func TestUpdateActivityGroup_NoCapacityMeansNoLimit(t *testing.T) {
 
 func TestUpdateActivityGroup_ABadCapacityNeverReachesTheService(t *testing.T) {
 	tests := map[string]string{
-		"zero":         `,"default_capacity": 0`,
-		"negative":     `,"default_capacity": -5`,
-		"above 1000":   `,"default_capacity": 1001`,
-		"not a number": `,"default_capacity": "many"`,
-		"a fraction":   `,"default_capacity": 2.5`,
+		"zero":         `,"member_capacity": 0`,
+		"negative":     `,"member_capacity": -5`,
+		"above 1000":   `,"member_capacity": 1001`,
+		"not a number": `,"member_capacity": "many"`,
+		"a fraction":   `,"member_capacity": 2.5`,
 	}
 	for name, extra := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -111,16 +111,27 @@ func TestUpdateActivityGroup_ABadCapacityNeverReachesTheService(t *testing.T) {
 func TestUpdateActivityGroup_ARequestThatConflictsWithTheMembersIsA409(t *testing.T) {
 	svc := &updatingGroups{err: application.MapErrToAppError(fmt.Errorf("update: %w", domain.ErrCapacityBelowMembers))}
 
-	rec := putGroup(t, svc, uuid.NewString(), groupBody(`,"default_capacity": 5`), uuid.New())
+	rec := putGroup(t, svc, uuid.NewString(), groupBody(`,"member_capacity": 5`), uuid.New())
 
 	assert.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
 	assert.Contains(t, rec.Body.String(), "capacity_below_members")
 }
 
+// The wire name changed from default_capacity: a client still sending the old one must hear about it, not believe it
+// saved a limit that is silently ignored (the decoder rejects unknown fields).
+func TestUpdateActivityGroup_TheOldFieldNameIsRefused(t *testing.T) {
+	svc := &updatingGroups{}
+
+	rec := putGroup(t, svc, uuid.NewString(), groupBody(`,"default_capacity": 30`), uuid.New())
+
+	assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	assert.Zero(t, svc.calls)
+}
+
 func TestUpdateActivityGroup_ABadGroupIDIsNotForwarded(t *testing.T) {
 	svc := &updatingGroups{}
 
-	rec := putGroup(t, svc, "not-a-uuid", groupBody(`,"default_capacity": 5`), uuid.New())
+	rec := putGroup(t, svc, "not-a-uuid", groupBody(`,"member_capacity": 5`), uuid.New())
 
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 	assert.Zero(t, svc.calls)

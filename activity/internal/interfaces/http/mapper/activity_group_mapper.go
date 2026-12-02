@@ -25,7 +25,7 @@ func CreateActivityGroupRequestToParams(
 		LocationCity:    req.LocationCity,
 		LocationCountry: req.LocationCountry,
 		Timezone:        req.Timezone,
-		DefaultCapacity: req.DefaultCapacity,
+		DefaultCapacity: req.MemberCapacity,
 	}
 }
 
@@ -43,7 +43,7 @@ func UpdateActivityGroupRequestToParams(
 		LocationCity:    req.LocationCity,
 		LocationCountry: req.LocationCountry,
 		Timezone:        req.Timezone,
-		DefaultCapacity: req.DefaultCapacity,
+		DefaultCapacity: req.MemberCapacity,
 	}
 }
 
@@ -68,7 +68,7 @@ func ActivityGroupToResponse(group *domain.ActivityGroup) *dtos.ActivityGroupRes
 	// Default capacity (optional)
 	if cap := group.DefaultCapacity(); cap != nil {
 		capacity := cap.Capacity()
-		resp.DefaultCapacity = &capacity
+		resp.MemberCapacity = &capacity
 	}
 
 	// Cancelled at (optional)
