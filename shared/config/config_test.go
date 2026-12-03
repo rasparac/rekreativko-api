@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/kelseyhightower/envconfig"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_config_Load(t *testing.T) {
@@ -175,5 +177,36 @@ func TestCORSConfig_EmptyIsNotTheDefault(t *testing.T) {
 		if got := c.Origins(); len(got) != 0 {
 			t.Fatalf("got %v, want none", got)
 		}
+	})
+}
+
+// MIN_APP_VERSIONS is a map in envconfig's "key:value,key:value" form; check the format the README documents is the
+// one that parses, and that nothing set means no map (the check off).
+func TestGatewayServiceConfig_MinAppVersions(t *testing.T) {
+	t.Run("android:1.2.0,ios:1.3.0", func(t *testing.T) {
+		t.Setenv("GATEWAY_API_KEYS", "k")
+		t.Setenv("MIN_APP_VERSIONS", "android:1.2.0,ios:1.3.0")
+		var c GatewayServiceConfig
+		require.NoError(t, envconfig.Process("", &c))
+
+		assert.Equal(t, map[string]string{"android": "1.2.0", "ios": "1.3.0"}, c.MinAppVersions)
+		assert.False(t, c.AppVersionEnforce, "reporting first is the default")
+	})
+
+	t.Run("unset: the check is off", func(t *testing.T) {
+		t.Setenv("GATEWAY_API_KEYS", "k")
+		var c GatewayServiceConfig
+		require.NoError(t, envconfig.Process("", &c))
+
+		assert.Empty(t, c.MinAppVersions)
+	})
+
+	t.Run("enforcement is its own switch", func(t *testing.T) {
+		t.Setenv("GATEWAY_API_KEYS", "k")
+		t.Setenv("APP_VERSION_ENFORCE", "true")
+		var c GatewayServiceConfig
+		require.NoError(t, envconfig.Process("", &c))
+
+		assert.True(t, c.AppVersionEnforce)
 	})
 }

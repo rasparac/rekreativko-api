@@ -69,6 +69,14 @@ type (
 		// counts them, to see who would be turned away first.
 		AppKeyEnforce bool `envconfig:"APP_KEY_ENFORCE" default:"false"`
 
+		// MinAppVersions is the oldest app version served per platform, "android:1.2.0,ios:1.2.0" (android, ios or
+		// web), compared with the X-App-Platform and X-App-Version headers the app sends. A platform not listed is
+		// not checked; empty turns the check off. A typo stops the gateway from starting.
+		MinAppVersions map[string]string `envconfig:"MIN_APP_VERSIONS"`
+		// AppVersionEnforce answers an older version with 426 app_update_required. False only counts them, to see
+		// who would be turned away first.
+		AppVersionEnforce bool `envconfig:"APP_VERSION_ENFORCE" default:"false"`
+
 		// MaxRequestBodyBytes is the biggest request body the gateway lets
 		// through (413 above it). Nothing uploads files, so 1 MiB is plenty.
 		MaxRequestBodyBytes int64 `envconfig:"MAX_REQUEST_BODY_BYTES" default:"1048576"`

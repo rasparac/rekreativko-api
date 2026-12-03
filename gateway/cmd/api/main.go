@@ -167,6 +167,21 @@ func main() {
 		log.Warn(ctx, "app key check only reports: requests without a valid key are counted, not refused (APP_KEY_ENFORCE=false)")
 	}
 
+	minAppVersions, err := middleware.ParseMinAppVersions(cfg.GatewayServiceConfig.MinAppVersions)
+	if err != nil {
+		log.Error(ctx, "invalid MIN_APP_VERSIONS", "error", err)
+		os.Exit(1)
+	}
+	enforceAppVersion := cfg.GatewayServiceConfig.AppVersionEnforce
+	switch {
+	case len(minAppVersions) == 0:
+		log.Warn(ctx, "minimum app version check is off: MIN_APP_VERSIONS is empty")
+	case enforceAppVersion:
+		log.Info(ctx, "minimum app version enforced")
+	default:
+		log.Warn(ctx, "minimum app version check only reports: old versions are counted, not refused (APP_VERSION_ENFORCE=false)")
+	}
+
 	middlewaresChain := middleware.NewChain(
 		middleware.Recover(log),
 		middleware.RequestID,
@@ -180,6 +195,11 @@ func main() {
 		// After CORS: a browser's preflight can't carry the header.
 		middleware.RequireAppKey(appKeys, enforceAppKey, func(reason string) {
 			appMetrics.AppKeyRejections.WithLabelValues(reason, strconv.FormatBool(enforceAppKey)).Inc()
+		}),
+		// After the app key (a request from something that is not the app is not told to update) and before
+		// everything that costs: an old build is turned away before it authenticates or spends a rate-limit token.
+		middleware.RequireMinAppVersion(minAppVersions, enforceAppVersion, func(platform, reason string) {
+			appMetrics.AppVersionRejections.WithLabelValues(platform, reason, strconv.FormatBool(enforceAppVersion)).Inc()
 		}),
 		// Per client address before authentication, so a flood of requests that
 		// auth rejects is limited too; per account after it.
