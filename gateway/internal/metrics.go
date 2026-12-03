@@ -15,6 +15,11 @@ type Metrics struct {
 	// AppKeyRejections counts requests with a missing or invalid X-App-Key.
 	// enforced is false while the check only reports.
 	AppKeyRejections *prometheus.CounterVec
+
+	// AppVersionRejections counts requests from an app version below the minimum of its platform (or without a
+	// readable version). platform is one of the configured platforms, reason one of too_old, missing, invalid;
+	// enforced is false while the check only reports.
+	AppVersionRejections *prometheus.CounterVec
 }
 
 func New() *Metrics {
@@ -56,6 +61,13 @@ func New() *Metrics {
 				Help: "Requests with a missing or invalid app key",
 			},
 			[]string{"reason", "enforced"},
+		),
+		AppVersionRejections: promauto.NewCounterVec(
+			prometheus.CounterOpts{
+				Name: "gateway_app_version_rejections_total",
+				Help: "Requests from an app version below the minimum of its platform",
+			},
+			[]string{"platform", "reason", "enforced"},
 		),
 	}
 }

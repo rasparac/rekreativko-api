@@ -51,7 +51,7 @@ Independent of user JWT auth: the gateway injects `X-Gateway-Key` (`AddGatewayKe
 
 ```
 Recover → RequestID → ClientInfo → Logging → Tracing → SpanEnrichment
-  → CORS → LimitBodySize → RequireAppKey → RateLimiter (per IP) → RequireAuth → LimitCaller (per account) → AddGatewayKey
+  → CORS → LimitBodySize → RequireAppKey → RequireMinAppVersion → RateLimiter (per IP) → RequireAuth → LimitCaller (per account) → AddGatewayKey
   → [Metrics, if enabled] → Router
 ```
 
@@ -68,6 +68,7 @@ Recover → RequestID → ClientInfo → Logging → Tracing → SpanEnrichment
 | `CORS_ALLOWED_ORIGINS` | Comma-separated origins a browser may read responses for. Unset = `*` (development); **empty = none**, for a deployment with no web client (native apps do not use CORS); prod sets it explicitly, so adding a web app later is a config change only. The other CORS settings are fixed in `main.go`: `AllowCredentials` is `false` (a browser requires exact origins, not `*`, to use credentials, so flip both together if this ever needs cookie-based auth) |
 | `RATE_LIMIT_<CLASS>_BURST`, `RATE_LIMIT_<CLASS>_PER_MINUTE` | Token buckets, classes `IP`, `ACCOUNT`, `ANONYMOUS`, `LOGIN`, `SENSITIVE`. See [Rate limiting](#rate-limiting) for the defaults. Replaces `REQUESTS_PER_MINUTE` |
 | `APP_KEYS`, `APP_KEY_ENFORCE` | Mobile app key, see [App key](#app-key). Empty `APP_KEYS` (the default) turns the check off; `APP_KEY_ENFORCE=false` (the default) only counts requests without a valid key |
+| `MIN_APP_VERSIONS`, `APP_VERSION_ENFORCE` | Oldest app version served per platform, see [Minimum app version](#minimum-app-version). Empty `MIN_APP_VERSIONS` (the default) turns the check off; `APP_VERSION_ENFORCE=false` (the default) only counts old versions |
 | `TRUSTED_PROXY_CIDRS` | Comma-separated CIDRs/addresses of the proxies in front of the gateway (ingress, load balancer). See [Client IP](#client-ip). Empty (the default, right for docker compose) means no forwarded header is believed |
 | `MAX_REQUEST_BODY_BYTES` | Default `1048576` (1 MiB). A request body over it is refused with `413 request_too_large`, see [Request body size](#request-body-size) |
 | `METRICS_ENABLED` | Gates `/metrics` registration. The HTTP metrics' `path` label is the route prefix a request is proxied under (`/activity`, `/identity`, ...) or `unmatched`, never the URL: one value per id would add series without limit (`middleware.WithPathLabeler`, `Router.RoutePrefix`) |
@@ -107,6 +108,18 @@ The mobile app is built with a key and sends it in `X-App-Key` on every request 
 - Rollout: set `APP_KEYS`, release the app that sends it, watch `gateway_app_key_rejections_total` fall to the clients that should be turned away (scripts, the web app, old builds), then set `APP_KEY_ENFORCE=true`.
 - Keep the key out of the repo: inject it at build time in the app and as a secret for the gateway.
 
+
+## Minimum app version
+
+The only way to retire an old build of the app: a user cannot be made to update, so the gateway refuses a version that is too old with a message the app turns into its "update required" screen. Without it an old build fails in ways nobody can explain once the API has moved on (an unknown field is a 400, a renamed one is a missing value).
+
+The app sends `X-App-Platform` (`android`, `ios` or `web`) and `X-App-Version` (e.g. `1.2.0`) on every request, the token refresh and the event stream included. `middleware.RequireMinAppVersion` sits right after the app key check, so an old build is turned away before it authenticates or spends a rate-limit token. `/health`, `/metrics` and `/swagger/` are outside the chain; a browser's CORS preflight is answered before it.
+
+- `MIN_APP_VERSIONS`: the oldest version served per platform, `android:1.2.0,ios:1.2.0` (platforms `android`, `ios`, `web`; `MAJOR[.MINOR[.PATCH]]`, a `-beta.1` or `+45` suffix is ignored). A platform that is not listed is not checked. An unknown platform or an unreadable version here **stops the gateway from starting**, so a typo cannot silently turn the check off.
+- **What is judged:** only a request whose `X-App-Platform` is a listed platform. Below the minimum is refused; a missing or unreadable `X-App-Version` for such a platform counts as too old (a build from before the headers existed that does send a platform). **What is not judged:** no minimums configured, another platform, no platform header at all (curl, a tool, a build that predates the headers). The headers are not a secret, so this is a way to retire builds that behave, not a defence against someone who lies about them.
+- `APP_VERSION_ENFORCE`: `false` (default) only counts (`gateway_app_version_rejections_total{platform, reason="too_old|missing|invalid", enforced}`; `platform` is only ever a configured one, never a free value from the request) and lets the request through. `true` refuses with **426** `app_update_required`, whose `error.details` carry `platform` and `minimum_version`. Unlike the app key's 403, a 426 is what the app wants: it shows the update screen and does not log the user out.
+- Rollout: set `MIN_APP_VERSIONS` to the oldest version you still want, release it **without** enforcing, watch `gateway_app_version_rejections_total` for who would be turned away, raise the minimum when the build that fixes the reason is out, then set `APP_VERSION_ENFORCE=true`. Raising the minimum later is a config change and a gateway restart.
+- Keep the app store links in the app, not here: the response only says that, and to what version, an update is needed.
 ## Rate limiting
 
 Token buckets (`middleware.RateLimit`): a caller can send `Burst` requests at once and gets `PerMinute` of them back each minute, so a burst is smoothed instead of locking the caller out until a fixed window ends. A refused request gets `429 too_many_requests` with `Retry-After` (whole seconds until the next token, at least 1).
