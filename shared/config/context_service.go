@@ -69,6 +69,12 @@ type (
 		// verified on or off; verification and password codes are unaffected.
 		// Switch it off while the email plan is small (Resend free tier).
 		WelcomeEmailEnabled bool `envconfig:"WELCOME_EMAIL_ENABLED" default:"true"`
+
+		// PasswordChangedEmailEnabled turns the "your password was changed" email, sent after change-password or
+		// reset-password, on or off; the reset and verification codes are unaffected, and so is the SMS for a phone
+		// account. Off by default: it spends the email plan (Resend free tier). It is also a security alert, which
+		// tells the real owner when someone else changed the password, so switch it on where the plan allows.
+		PasswordChangedEmailEnabled bool `envconfig:"PASSWORD_CHANGED_EMAIL_ENABLED" default:"false"`
 	}
 
 	LocationServiceConfig struct {
