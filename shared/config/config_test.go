@@ -210,3 +210,22 @@ func TestGatewayServiceConfig_MinAppVersions(t *testing.T) {
 		assert.True(t, c.AppVersionEnforce)
 	})
 }
+
+// The password-changed email is off unless someone switches it on; the welcome email keeps its own default.
+func TestNotificationsServiceConfig_PasswordChangedEmailIsOffByDefault(t *testing.T) {
+	t.Run("unset", func(t *testing.T) {
+		var c NotificationsServiceConfig
+		require.NoError(t, envconfig.Process("", &c))
+
+		assert.False(t, c.PasswordChangedEmailEnabled)
+		assert.True(t, c.WelcomeEmailEnabled, "the welcome email's default is its own")
+	})
+
+	t.Run("switched on", func(t *testing.T) {
+		t.Setenv("PASSWORD_CHANGED_EMAIL_ENABLED", "true")
+		var c NotificationsServiceConfig
+		require.NoError(t, envconfig.Process("", &c))
+
+		assert.True(t, c.PasswordChangedEmailEnabled)
+	})
+}

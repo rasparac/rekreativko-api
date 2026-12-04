@@ -71,7 +71,17 @@ type (
 		logger   *logger.Logger
 		tracer   trace.Tracer
 
-		welcomeEnabled bool
+		welcomeEnabled              bool
+		passwordChangedEmailEnabled bool
+	}
+
+	// IdentityHandlerSettings are the switches of the optional messages (the codes are always sent).
+	IdentityHandlerSettings struct {
+		// WelcomeEmail sends the welcome email when an address is verified.
+		WelcomeEmail bool
+		// PasswordChangedEmail sends the "your password was changed" email. The SMS for a phone account is not
+		// affected: it is not an email, and phone registration is off by default.
+		PasswordChangedEmail bool
 	}
 )
 
@@ -80,7 +90,7 @@ func NewIdentityHandlers(
 	accounts inactiveAccountChecker,
 	metrics application.DeliveryMetrics,
 	log *logger.Logger,
-	welcomeEnabled bool,
+	settings IdentityHandlerSettings,
 ) *IdentityHandlers {
 	return &IdentityHandlers{
 		delivery: delivery,
@@ -89,7 +99,8 @@ func NewIdentityHandlers(
 		logger:   log.WithName("notification.identity_handlers"),
 		tracer:   telemetry.Tracer("notification.identity_handlers"),
 
-		welcomeEnabled: welcomeEnabled,
+		welcomeEnabled:              settings.WelcomeEmail,
+		passwordChangedEmailEnabled: settings.PasswordChangedEmail,
 	}
 }
 
@@ -209,6 +220,11 @@ func (h *IdentityHandlers) HandlePasswordChanged(ctx context.Context, payload []
 
 	switch event.DeliveryType {
 	case DeliveryTypeEmail:
+		if !h.passwordChangedEmailEnabled {
+			h.logger.Debug(ctx, "password changed email disabled")
+			span.SetStatus(codes.Ok, "skipped: password changed email disabled")
+			return nil
+		}
 		return h.deliver(ctx, span, event.AccountID, domain.Message{
 			Kind: domain.MessagePasswordChanged, Channel: domain.ChannelEmail, Recipient: event.Email,
 		})

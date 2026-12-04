@@ -215,7 +215,10 @@ func run(ctx context.Context, cfg *config.Config, log *logger.Logger) error {
 	}
 
 	deliveryService := application.NewDeliveryService(emailSender, smsSender, renderer, appMetrics, log)
-	identityNotifier := notificationsEvents.NewIdentityHandlers(deliveryService, accountLifecycleService, appMetrics, log, notifyCfg.WelcomeEmailEnabled)
+	identityNotifier := notificationsEvents.NewIdentityHandlers(deliveryService, accountLifecycleService, appMetrics, log, notificationsEvents.IdentityHandlerSettings{
+		WelcomeEmail:         notifyCfg.WelcomeEmailEnabled,
+		PasswordChangedEmail: notifyCfg.PasswordChangedEmailEnabled,
+	})
 
 	subscriber := notificationsEvents.NewSubscriber(
 		messageBroker,

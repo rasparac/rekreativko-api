@@ -150,6 +150,62 @@ func TestHandleAccountVerified_UnconfirmedSendsNothing(t *testing.T) {
 	assert.Empty(t, logs.String())
 }
 
+// With PASSWORD_CHANGED_EMAIL_ENABLED off (the default) the "password was changed" email is skipped and the event
+// acked: nothing is sent and no failure is counted.
+func TestHandlePasswordChanged_EmailDisabledSendsNothing(t *testing.T) {
+	var (
+		sender  recordingSender
+		metrics = newFakeMetrics()
+		h       = newTestHandlers(t, &sender, metrics, logger.New("error", "json"))
+	)
+	h.passwordChangedEmailEnabled = false
+
+	payload, err := json.Marshal(map[string]any{
+		"event_id":   uuid.New(),
+		"account_id": uuid.New(),
+		"code_type":  "email",
+		"email":      secretEmail,
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, h.HandlePasswordChanged(context.Background(), payload))
+
+	assert.Empty(t, sender.emails)
+	assert.Empty(t, sender.sms)
+	assert.Zero(t, counterValue(t, metrics.failures.WithLabelValues("password_changed", "email", "unknown_delivery_type")))
+}
+
+// The switch is only for that one email: the reset code and the verification code must keep coming (a person cannot
+// reset a password without the code), and so does the SMS of a phone account.
+func TestHandlePasswordChanged_DisabledEmailLeavesTheCodesAndTheSMS(t *testing.T) {
+	var (
+		sender  recordingSender
+		metrics = newFakeMetrics()
+		h       = newTestHandlers(t, &sender, metrics, logger.New("error", "json"))
+	)
+	h.passwordChangedEmailEnabled = false
+	payload := func(deliveryType string) []byte {
+		b, err := json.Marshal(map[string]any{
+			"event_id":   uuid.New(),
+			"account_id": uuid.New(),
+			"code_type":  deliveryType,
+			"code":       secretCode,
+			"email":      secretEmail,
+			"phone":      secretPhone,
+		})
+		require.NoError(t, err)
+		return b
+	}
+
+	require.NoError(t, h.HandlePasswordResetRequested(context.Background(), payload("email")))
+	require.NoError(t, h.HandleVerificationCodeGenerated(context.Background(), payload("email")))
+	assert.Equal(t, []string{secretEmail, secretEmail}, sender.emails, "both codes are sent")
+
+	require.NoError(t, h.HandlePasswordChanged(context.Background(), payload("phone")))
+	assert.Equal(t, []string{secretPhone}, sender.sms, "the phone account still gets its SMS")
+	assert.Len(t, sender.emails, 2, "and the password-changed email is the only thing that was switched off")
+}
+
 // With WELCOME_EMAIL_ENABLED off the welcome email is skipped and the event acked.
 func TestHandleAccountVerified_WelcomeDisabledSendsNothing(t *testing.T) {
 	var (
