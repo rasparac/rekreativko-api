@@ -21,7 +21,7 @@ func TestRenderer_Render(t *testing.T) {
 			Data:    map[string]string{"code": "482913"},
 		})
 		require.NoError(t, err)
-		assert.Equal(t, "Rekreativko verification code", got.Subject)
+		assert.Equal(t, "Rekreativ verification code", got.Subject)
 		assert.Contains(t, got.Body, "Your verification code is: 482913")
 	})
 
@@ -33,7 +33,7 @@ func TestRenderer_Render(t *testing.T) {
 		})
 		require.NoError(t, err)
 		assert.Empty(t, got.Subject)
-		assert.Equal(t, "Your Rekreativko verification code is: 482913", got.Body)
+		assert.Equal(t, "Your Rekreativ verification code is: 482913", got.Body)
 	})
 
 	t.Run("every kind and channel the service sends has a template", func(t *testing.T) {
@@ -75,12 +75,26 @@ func TestRenderer_Render(t *testing.T) {
 		}))
 	})
 
+	t.Run("no template uses the old product name", func(t *testing.T) {
+		// The product is Rekreativ. A new template copied from an old one must not bring "Rekreativko" back
+		// into what a person reads.
+		require.NoError(t, fs.WalkDir(files, ".", func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			content, readErr := files.ReadFile(path)
+			require.NoError(t, readErr)
+			assert.NotContains(t, strings.ToLower(string(content)), "rekreativko", path)
+			return nil
+		}))
+	})
+
 	t.Run("an unknown locale falls back to the default", func(t *testing.T) {
 		got, err := r.Render(domain.Message{
 			Kind: domain.MessageWelcome, Channel: domain.ChannelEmail, Locale: "xx",
 		})
 		require.NoError(t, err)
-		assert.Equal(t, "Welcome to Rekreativko!", got.Subject)
+		assert.Equal(t, "Welcome to Rekreativ!", got.Subject)
 	})
 
 	t.Run("a missing template is an error", func(t *testing.T) {

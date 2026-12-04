@@ -59,8 +59,8 @@ type (
 		// ResendAPIKey sends email through Resend (a sending-only key restricted
 		// to the domain). Empty: dev mode logs emails instead, and every other
 		// environment refuses to start. EmailFrom is the sender, on a domain
-		// verified in Resend ("Rekreativko <no-reply@mail.example.com>"); before
-		// that, "Rekreativko <onboarding@resend.dev>" delivers only to the
+		// verified in Resend ("Rekreativ <no-reply@mail.example.com>"); before
+		// that, "Rekreativ <onboarding@resend.dev>" delivers only to the
 		// Resend account owner's own address.
 		ResendAPIKey string `envconfig:"RESEND_API_KEY"`
 		EmailFrom    string `envconfig:"EMAIL_FROM"`
