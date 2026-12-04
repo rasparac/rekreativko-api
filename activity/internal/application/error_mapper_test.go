@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"net/http"
+	"os"
 	"testing"
 
 	"github.com/rasparac/rekreativko-api/activity/internal/domain"
@@ -44,6 +45,37 @@ func TestMapErrToAppError_ProposalLimitsSayWhichAndHowMany(t *testing.T) {
 
 // Every sentinel in domain/errors.go answers something other than 500: a new
 // one without a case in MapErrToAppError fails here, not in production.
+// "You may not do this" from a signed-in caller is 403. A 401 makes the mobile app refresh its token and, failing that,
+// log the user out, so a manager-only action tried by a plain member must never look like an expired session.
+func TestMapErrToAppError_NotAllowedIsForbiddenNotUnauthorized(t *testing.T) {
+	for name, err := range map[string]error{
+		"plain":                        domain.ErrUnauthorized,
+		"wrapped with a context":       fmt.Errorf("update group: %w", domain.ErrUnauthorized),
+		"paired like authorization.go": fmt.Errorf("role %q: %w: %w", "member", domain.ErrInsufficientRole, domain.ErrUnauthorized),
+	} {
+		t.Run(name, func(t *testing.T) {
+			appErr := MapErrToAppError(err)
+
+			require.NotNil(t, appErr)
+			assert.Equal(t, http.StatusForbidden, appErr.StatusCode)
+			assert.NotEqual(t, http.StatusUnauthorized, appErr.StatusCode)
+		})
+	}
+
+	// The code stays: the app maps "unauthorized" to its own session-invite messages.
+	assert.Equal(t, "unauthorized", MapErrToAppError(domain.ErrUnauthorized).Code)
+}
+
+// 401 belongs to the gateway (a token it refuses) and to identity. A rule of this service must never answer it, or a
+// later case copied from this switch brings the logout back.
+func TestErrorMapper_NeverAnswers401(t *testing.T) {
+	src, err := os.ReadFile("error_mapper.go")
+	require.NoError(t, err)
+
+	assert.NotContains(t, string(src), "domainerror.Unauthorized(")
+	assert.NotContains(t, string(src), "http.StatusUnauthorized")
+}
+
 func TestMapErrToAppError_EveryDomainErrorIsMapped(t *testing.T) {
 	sentinels := map[string]error{
 		"ErrActivityGroupNotFound":           domain.ErrActivityGroupNotFound,

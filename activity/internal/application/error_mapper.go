@@ -298,7 +298,10 @@ func MapErrToAppError(err error) *domainerror.AppError {
 	case errors.Is(err, domain.ErrRemovedFromGroup):
 		return domainerror.Forbidden("removed_from_group", "You were removed from this activity group and can't ask to join again", err)
 	case errors.Is(err, domain.ErrUnauthorized):
-		return domainerror.Unauthorized("unauthorized", "Unauthorized to perform this action", err)
+		// A signed-in caller who may not do this is 403, never 401: the mobile app answers any 401 by refreshing the
+		// token and, failing that, logging the user out. 401 is only for a token the gateway refuses. The code stays
+		// "unauthorized" because the app maps it to its own messages (session invites).
+		return domainerror.Forbidden("unauthorized", "You are not allowed to perform this action", err)
 	}
 
 	// Invite errors
