@@ -230,6 +230,7 @@ func (h *Handler) WithdrawProposal(w http.ResponseWriter, r *http.Request) {
 //	@Success		200		{object}	api.Response[dtos.VotingResponse]	"Voting closed; the voting state with result"
 //	@Failure		400		{object}	api.Response[any]					"Invalid request"
 //	@Failure		401		{object}	api.Response[any]					"Unauthorized"
+//	@Failure		403		{object}	api.Response[any]					"Forbidden (not allowed to do this)"
 //	@Failure		404		{object}	api.Response[any]					"Session not found"
 //	@Failure		409		{object}	api.Response[any]					"tie_requires_winner, voting_closed, or session canceled/completed"
 //	@Failure		422		{object}	api.Response[any]					"invalid_winner: not one of the options with the most votes"

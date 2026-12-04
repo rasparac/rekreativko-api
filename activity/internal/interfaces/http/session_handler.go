@@ -552,6 +552,7 @@ func (h *Handler) ResetTeams(w http.ResponseWriter, r *http.Request) {
 //	@Success		201		{object}	api.Response[dtos.SessionResponse]	"Teams created; the session with its (empty) teams"
 //	@Failure		400		{object}	api.Response[any]					"Invalid request, or activity is not a team sport"
 //	@Failure		401		{object}	api.Response[any]					"Unauthorized"
+//	@Failure		403		{object}	api.Response[any]					"Forbidden (not allowed to do this)"
 //	@Failure		404		{object}	api.Response[any]					"Session not found"
 //	@Failure		409		{object}	api.Response[any]					"Session is canceled or completed"
 //	@Failure		500		{object}	api.Response[any]					"Internal server error"
