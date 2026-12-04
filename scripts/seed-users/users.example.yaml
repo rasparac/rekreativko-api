@@ -2,7 +2,7 @@
 # One entry per account; every field except email is optional.
 #
 # activity_interests.name:  running, basketball, football, tennis,
-#   volleyball, gym, cycling, hiking, other
+#   volleyball, gym, climbing, cycling, hiking, other
 # activity_interests.level: beginner, intermediate, advanced
 # settings: notification.{email,sms,push}.enabled, privacy.profile.public,
 #   privacy.show_location, preference.{language,timezone,theme},

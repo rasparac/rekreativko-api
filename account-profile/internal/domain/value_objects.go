@@ -225,8 +225,8 @@ const (
 	ActivityTypeGym        = activitycatalog.ActivityTypeGym
 	// ActivityTypeDancing       = activitycatalog.ActivityTypeDancing
 	// ActivityTypeSkiing        = activitycatalog.ActivityTypeSkiing
-	// ActivityTypeClimbing      = activitycatalog.ActivityTypeClimbing
-	ActivityTypeCycling = activitycatalog.ActivityTypeCycling
+	ActivityTypeClimbing = activitycatalog.ActivityTypeClimbing
+	ActivityTypeCycling  = activitycatalog.ActivityTypeCycling
 	// ActivityTypeSwimming      = activitycatalog.ActivityTypeSwimming
 	ActivityTypeHiking = activitycatalog.ActivityTypeHiking
 	// ActivityTypeYoga          = activitycatalog.ActivityTypeYoga

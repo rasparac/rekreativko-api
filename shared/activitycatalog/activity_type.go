@@ -3,6 +3,8 @@
 // (account-profile's interests, activity's groups).
 package activitycatalog
 
+import "sort"
+
 type ActivityType string
 
 // Types commented out are not offered in the first version; uncomment the
@@ -18,8 +20,8 @@ const (
 	ActivityTypeGym        ActivityType = "gym"
 	// ActivityTypeDancing       ActivityType = "dancing"
 	// ActivityTypeSkiing        ActivityType = "skiing"
-	// ActivityTypeClimbing      ActivityType = "climbing"
-	ActivityTypeCycling ActivityType = "cycling"
+	ActivityTypeClimbing ActivityType = "climbing"
+	ActivityTypeCycling  ActivityType = "cycling"
 	// ActivityTypeSwimming      ActivityType = "swimming"
 	ActivityTypeHiking ActivityType = "hiking"
 	// ActivityTypeYoga          ActivityType = "yoga"
@@ -46,13 +48,24 @@ var catalog = map[ActivityType]sport{
 	ActivityTypeGym:        {},
 	// ActivityTypeDancing:       {},
 	// ActivityTypeSkiing:        {},
-	// ActivityTypeClimbing:      {},
-	ActivityTypeCycling: {},
+	ActivityTypeClimbing: {},
+	ActivityTypeCycling:  {},
 	// ActivityTypeSwimming:      {},
 	ActivityTypeHiking: {},
 	// ActivityTypeYoga:          {},
 	// ActivityTypeWeightlifting: {},
 	ActivityTypeOther: {},
+}
+
+// ActivityTypes lists every type the catalog offers, in alphabetical order. The request validators of the services
+// spell the same list out in their struct tags (oneof=...); a test compares them with this one.
+func ActivityTypes() []ActivityType {
+	types := make([]ActivityType, 0, len(catalog))
+	for t := range catalog {
+		types = append(types, t)
+	}
+	sort.Slice(types, func(i, j int) bool { return types[i] < types[j] })
+	return types
 }
 
 func (t ActivityType) IsValid() bool {

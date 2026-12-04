@@ -542,7 +542,7 @@ The implementation uses rich value objects for type safety and validation:
 
 **ActivityType:**
 - Predefined enum from `shared/activitycatalog` (running, basketball, football, tennis,
-  volleyball, gym, cycling, hiking, other; walking, jogging, dancing, skiing, climbing, swimming, yoga and
+  volleyball, gym, climbing, cycling, hiking, other; walking, jogging, dancing, skiing, swimming, yoga and
   weightlifting are commented out of the catalog for the first version)
 - `IsTeamSport()`: basketball, football, volleyball
 - Type-safe, prevents invalid activity types
