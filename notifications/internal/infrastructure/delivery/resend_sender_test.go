@@ -32,7 +32,7 @@ func (f *fakeResendEmails) SendWithOptions(_ context.Context, params *resend.Sen
 
 func newTestSender(err error) (*resendEmailSender, *fakeResendEmails) {
 	fake := &fakeResendEmails{err: err}
-	return NewResendEmailSender(fake, "Rekreativko <no-reply@mail.example.com>", testutil.CreateLogger()), fake
+	return NewResendEmailSender(fake, "Rekreativ <no-reply@mail.example.com>", testutil.CreateLogger()), fake
 }
 
 func TestResendEmailSender_Sends(t *testing.T) {
@@ -42,7 +42,7 @@ func TestResendEmailSender_Sends(t *testing.T) {
 
 	require.Len(t, fake.requests, 1)
 	assert.Equal(t, &resend.SendEmailRequest{
-		From:    "Rekreativko <no-reply@mail.example.com>",
+		From:    "Rekreativ <no-reply@mail.example.com>",
 		To:      []string{"ana@example.com"},
 		Subject: "Your code",
 		Text:    "123456",

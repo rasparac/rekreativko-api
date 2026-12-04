@@ -186,14 +186,14 @@ SMS: `InMemorySMSSender` (logs only) in dev mode; outside it `DisabledSMSSender`
 - **Errors:** `429`, `409` (the same key still in flight), `5xx` and network errors are retried by redelivering the event; any other `4xx` (bad key, unverified sender domain, invalid address) is `events.Permanent` and goes straight to the DLQ. An error carries only the status and Resend's error `name` - never the recipient, the text, or Resend's message (the SDK's error text is that message, which may quote the address, so it is not wrapped). `Retry-After` is not honored; JetStream's redelivery backoff spaces the retries.
 - **Logs:** `email sent` (debug) with Resend's email id, to look it up in the Resend dashboard.
 - **Key:** a sending-only key restricted to the sending domain - never the full-access one.
-- **Sender domain:** none verified yet, so `EMAIL_FROM` can only be `Rekreativko <onboarding@resend.dev>`, which Resend delivers only to the account owner's address (good for local testing). Production needs a domain verified in Resend (SPF, DKIM, DMARC) and `EMAIL_FROM=Rekreativko <no-reply@<that domain>>`.
+- **Sender domain:** production sends from `rekreativ.app`, verified in Resend (SPF, DKIM, DMARC): `EMAIL_FROM=Rekreativ <no-reply@rekreativ.app>`. Without a verified domain `EMAIL_FROM` can only be `Rekreativ <onboarding@resend.dev>`, which Resend delivers only to the account owner's address (good for local testing).
 
 ## Configuration
 
 | Env var | Notes |
 |---|---|
 | `RESEND_API_KEY` | Resend sending-only key. Empty: dev mode logs emails, any other environment refuses to start |
-| `EMAIL_FROM` | Sender, required with `RESEND_API_KEY`: `Rekreativko <no-reply@<verified domain>>` (`Rekreativko <onboarding@resend.dev>` before a domain is verified) |
+| `EMAIL_FROM` | Sender, required with `RESEND_API_KEY`: `Rekreativ <no-reply@<verified domain>>` (`Rekreativ <onboarding@resend.dev>` before a domain is verified) |
 | `WELCOME_EMAIL_ENABLED` | Default `true`. `false` skips the welcome email (the event is acked, nothing is sent); verification, password reset and password-changed messages are unaffected. Useful to save Resend's monthly quota |
 | `PASSWORD_CHANGED_EMAIL_ENABLED` | Default `false`. `true` sends the "your password was changed" email after `change-password` or `reset-password`; off, the event is acked and nothing is sent. The reset and verification **codes** are unaffected (they are always sent), and so is the SMS for a phone account. Off saves Resend's monthly quota, but note that this email is a security alert: it tells the real owner when someone else changed the password, so switch it on where the plan allows |
 | `PHONE_REGISTRATION_ENABLED` | Default `false`. The **only** place in the codebase where this flag changes runtime behavior at startup (elsewhere it just gates registration routes): off, outside dev mode the SMS sender is `DisabledSMSSender`; on, startup fails (no SMS provider) |
